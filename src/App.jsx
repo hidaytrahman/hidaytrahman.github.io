@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import './App.css';
 import { portfolio } from './core/data/portfolio';
 import { getIndianFestival } from './core/festivals';
+import { getTimeOfDay } from './core/timeOfDay';
 
 const categories = ['All work', 'Tools', 'Open source', 'Experiments'];
 const festivalIcons = {
@@ -10,6 +11,12 @@ const festivalIcons = {
   onam: '🌼',
   eid: '☾',
   christmas: '✦',
+};
+const timeOfDayDetails = {
+  morning: { icon: '🌅', label: 'Morning' },
+  day: { icon: '☀', label: 'Daylight' },
+  evening: { icon: '🌇', label: 'Evening' },
+  night: { icon: '☾', label: 'Night' },
 };
 
 function Arrow({ diagonal = false }) {
@@ -26,6 +33,7 @@ function Portfolio() {
     temperature: null,
   });
   const [festival, setFestival] = useState(() => getIndianFestival());
+  const [timeOfDay, setTimeOfDay] = useState(() => getTimeOfDay());
   const [festivalMoment, setFestivalMoment] = useState(0);
   const [onamPetals, setOnamPetals] = useState(0);
   const [category, setCategory] = useState('All work');
@@ -90,6 +98,16 @@ function Portfolio() {
     else delete document.documentElement.dataset.festival;
   }, [festival]);
 
+  useEffect(() => {
+    const refreshTimeOfDay = () => setTimeOfDay(getTimeOfDay());
+    const timer = window.setInterval(refreshTimeOfDay, 10 * 60 * 1000);
+    return () => window.clearInterval(timer);
+  }, []);
+
+  useEffect(() => {
+    document.documentElement.dataset.timeOfDay = timeOfDay;
+  }, [timeOfDay]);
+
   const projects = portfolio.projects.filter(
     (project) => category === 'All work' || project.category === category,
   );
@@ -122,6 +140,7 @@ function Portfolio() {
 
   return (
     <div className="site-shell">
+      <div className={`time-atmosphere time-${timeOfDay}`} aria-hidden="true" />
       {festival && (
         <div
           className={`festival-atmosphere festival-${festival.id}`}
@@ -193,6 +212,14 @@ function Portfolio() {
               </small>
             </span>
           </div>
+          <span
+            className={`time-theme time-${timeOfDay}`}
+            title={`${timeOfDayDetails[timeOfDay].label} theme · India time`}
+            aria-label={`${timeOfDayDetails[timeOfDay].label} theme, India time`}
+          >
+            <span aria-hidden="true">{timeOfDayDetails[timeOfDay].icon}</span>
+            <span className="time-theme-label">{timeOfDayDetails[timeOfDay].label}</span>
+          </span>
           {festival && (
             festivalAction[festival.id] ? (
               <button
