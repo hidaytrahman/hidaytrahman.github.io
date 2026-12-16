@@ -28,7 +28,7 @@ function Portfolio() {
     const loadWeather = async () => {
       try {
         const locationResponse = await fetch(
-          'https://geocoding-api.open-meteo.com/v1/search?name=Nagercoil&count=1&language=en&format=json',
+          'https://geocoding-api.open-meteo.com/v1/search?name=Delhi&count=1&language=en&format=json',
           { signal: controller.signal },
         );
         if (!locationResponse.ok)
@@ -89,6 +89,15 @@ function Portfolio() {
     <div className="site-shell">
       {weather.temperature !== null && weather.temperature < 15 && (
         <div className="snowfall" aria-hidden="true" />
+      )}
+      {weather.temperature !== null && weather.temperature > 28 && (
+        <div
+          className={`heatwave${weather.temperature >= 34 ? ' extreme' : ''}`}
+          style={{
+            opacity: 0.2 + Math.min((weather.temperature - 28) / 6, 1) * 0.62,
+          }}
+          aria-hidden="true"
+        />
       )}
       <a className="skip-link" href="#main">
         Skip to content
