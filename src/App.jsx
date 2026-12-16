@@ -1,8 +1,23 @@
 import { useEffect, useState } from 'react';
 import './App.css';
 import { portfolio } from './core/data/portfolio';
+import { getIndianFestival } from './core/festivals';
+import { getTimeOfDay } from './core/timeOfDay';
 
 const categories = ['All work', 'Tools', 'Open source', 'Experiments'];
+const festivalIcons = {
+  diwali: '🪔',
+  holi: '🎨',
+  onam: '🌼',
+  eid: '☾',
+  christmas: '✦',
+};
+const timeOfDayDetails = {
+  morning: { icon: '🌅', label: 'Morning' },
+  day: { icon: '☀', label: 'Daylight' },
+  evening: { icon: '🌇', label: 'Evening' },
+  night: { icon: '☾', label: 'Night' },
+};
 
 function Arrow({ diagonal = false }) {
   return (
@@ -13,24 +28,85 @@ function Arrow({ diagonal = false }) {
 }
 
 function Portfolio() {
-  const [theme, setTheme] = useState(() => {
-    if (typeof window === 'undefined') return 'light';
-    return (
-      localStorage.getItem('portfolio-theme') ||
-      (window.matchMedia('(prefers-color-scheme: dark)').matches
-        ? 'dark'
-        : 'light')
-    );
+  const [weather, setWeather] = useState({
+    season: 'summer',
+    temperature: null,
   });
+  const [festival, setFestival] = useState(() => getIndianFestival());
+  const [timeOfDay, setTimeOfDay] = useState(() => getTimeOfDay());
+  const [festivalMoment, setFestivalMoment] = useState(0);
+  const [onamPetals, setOnamPetals] = useState(0);
   const [category, setCategory] = useState('All work');
   const [expandedProject, setExpandedProject] = useState(null);
   const [activeRole, setActiveRole] = useState(0);
   const [openPrinciple, setOpenPrinciple] = useState(0);
 
   useEffect(() => {
-    document.documentElement.dataset.theme = theme;
-    localStorage.setItem('portfolio-theme', theme);
-  }, [theme]);
+    let active = true;
+    const controller = new AbortController();
+    const loadWeather = async () => {
+      try {
+        const locationResponse = await fetch(
+          'https://geocoding-api.open-meteo.com/v1/search?name=Delhi&count=1&language=en&format=json',
+          { signal: controller.signal },
+        );
+        if (!locationResponse.ok)
+          throw new Error('Could not find the portfolio location');
+        const locationData = await locationResponse.json();
+        const location = locationData.results?.[0];
+        if (!location) throw new Error('No weather location found');
+        const weatherResponse = await fetch(
+          `https://api.open-meteo.com/v1/forecast?latitude=${location.latitude}&longitude=${location.longitude}&current=temperature_2m&temperature_unit=celsius`,
+          { signal: controller.signal },
+        );
+        if (!weatherResponse.ok)
+          throw new Error('Could not load current weather');
+        const weatherData = await weatherResponse.json();
+        const temperature = weatherData.current?.temperature_2m;
+        if (active && Number.isFinite(temperature)) {
+          setWeather({
+            temperature,
+            season: temperature < 20 ? 'winter' : 'summer',
+          });
+        }
+      } catch {
+        // Keep the warm default palette when weather data is unavailable.
+      }
+    };
+    loadWeather();
+    const refresh = window.setInterval(loadWeather, 30 * 60 * 1000);
+    return () => {
+      active = false;
+      controller.abort();
+      window.clearInterval(refresh);
+    };
+  }, []);
+
+  useEffect(() => {
+    document.documentElement.dataset.season = weather.season;
+    document.documentElement.style.colorScheme = 'light';
+  }, [weather.season]);
+
+  useEffect(() => {
+    const refreshFestival = () => setFestival(getIndianFestival());
+    const timer = window.setInterval(refreshFestival, 60 * 60 * 1000);
+    return () => window.clearInterval(timer);
+  }, []);
+
+  useEffect(() => {
+    if (festival) document.documentElement.dataset.festival = festival.id;
+    else delete document.documentElement.dataset.festival;
+  }, [festival]);
+
+  useEffect(() => {
+    const refreshTimeOfDay = () => setTimeOfDay(getTimeOfDay());
+    const timer = window.setInterval(refreshTimeOfDay, 10 * 60 * 1000);
+    return () => window.clearInterval(timer);
+  }, []);
+
+  useEffect(() => {
+    document.documentElement.dataset.timeOfDay = timeOfDay;
+  }, [timeOfDay]);
 
   const projects = portfolio.projects.filter(
     (project) => category === 'All work' || project.category === category,
@@ -48,9 +124,58 @@ function Portfolio() {
     setActiveRole(nextIndex);
     document.getElementById(`role-tab-${nextIndex}`)?.focus();
   };
+  const celebrateFestival = () => {
+    setFestivalMoment((moment) => moment + 1);
+    if (festival?.id === 'onam') {
+      setOnamPetals((petals) => Math.min(petals + 1, 8));
+    }
+  };
+
+  const festivalAction = {
+    diwali: 'Light a diya',
+    holi: 'Throw a handful of Holi color',
+    eid: 'Reveal the Eid lanterns',
+    onam: `Add a flower to the Onam pookalam, ${onamPetals} of 8 petals`,
+  };
 
   return (
     <div className="site-shell">
+      <div className={`time-atmosphere time-${timeOfDay}`} aria-hidden="true" />
+      {festival && (
+        <div
+          className={`festival-atmosphere festival-${festival.id}`}
+          aria-hidden="true"
+        />
+      )}
+      {festivalMoment > 0 && festival && festival.id !== 'onam' && (
+        <div
+          key={`${festival.id}-${festivalMoment}`}
+          className={`festival-interaction moment-${festival.id}`}
+          aria-hidden="true"
+        />
+      )}
+      {festival?.id === 'onam' && onamPetals > 0 && (
+        <div
+          className="pookalam-progress"
+          style={{ '--petal-progress': `${onamPetals * 12.5}%` }}
+          aria-live="polite"
+        >
+          <span className="pookalam-flower" aria-hidden="true">✿</span>
+          <span>Petals {onamPetals}/8</span>
+        </div>
+      )}
+      {weather.temperature !== null && weather.temperature < 15 && (
+        <div className="snowfall" aria-hidden="true" />
+      )}
+      {weather.temperature !== null && weather.temperature > 28 && (
+        <div
+          className={`heatwave${weather.temperature >= 34 ? ' extreme' : ''}`}
+          style={{
+            opacity: 0.2 + Math.min((weather.temperature - 28) / 6, 1) * 0.62,
+          }}
+          aria-hidden="true"
+        />
+      )}
       <a className="skip-link" href="#main">
         Skip to content
       </a>
@@ -70,15 +195,52 @@ function Portfolio() {
           <a className="availability" href={`mailto:${portfolio.email}`}>
             <span /> Open to conversations
           </a>
-          <button
-            className="theme-toggle"
-            type="button"
-            onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')}
-            aria-label={`Switch to ${theme === 'dark' ? 'light' : 'dark'} theme`}
-            title="Switch theme"
+          <div className={`weather-theme ${weather.season}`} aria-live="polite">
+            <span className="weather-icon" aria-hidden="true">
+              {weather.season === 'winter' ? '❄' : '☀'}
+            </span>
+            <span className="weather-copy">
+              <strong>
+                {weather.season === 'winter'
+                  ? 'Winter palette'
+                  : 'Summer palette'}
+              </strong>
+              <small>
+                {weather.temperature === null
+                  ? 'Checking Delhi weather'
+                  : `${Math.round(weather.temperature)}°C in Delhi`}
+              </small>
+            </span>
+          </div>
+          <span
+            className={`time-theme time-${timeOfDay}`}
+            title={`${timeOfDayDetails[timeOfDay].label} theme · India time`}
+            aria-label={`${timeOfDayDetails[timeOfDay].label} theme, India time`}
           >
-            {theme === 'dark' ? '☼' : '◐'}
-          </button>
+            <span aria-hidden="true">{timeOfDayDetails[timeOfDay].icon}</span>
+            <span className="time-theme-label">{timeOfDayDetails[timeOfDay].label}</span>
+          </span>
+          {festival && (
+            festivalAction[festival.id] ? (
+              <button
+                className="festival-chip festival-action"
+                type="button"
+                onClick={celebrateFestival}
+                aria-label={festivalAction[festival.id]}
+                title={festivalAction[festival.id]}
+              >
+                <span aria-hidden="true">{festivalIcons[festival.id]}</span>
+                {festival.id === 'onam' && onamPetals > 0
+                  ? `Onam ${onamPetals}/8`
+                  : festival.name}
+              </button>
+            ) : (
+              <span className="festival-chip" aria-label={`${festival.name} theme`}>
+                <span aria-hidden="true">{festivalIcons[festival.id]}</span>
+                {festival.name}
+              </span>
+            )
+          )}
         </div>
       </header>
 
@@ -108,7 +270,12 @@ function Portfolio() {
               <a className="text-link" href={`mailto:${portfolio.email}`}>
                 Get in touch <Arrow diagonal />
               </a>
-              <a className="text-link" href="https://calendly.com/hidaytrahman/15" target="_blank" rel="noreferrer">
+              <a
+                className="text-link"
+                href="https://calendly.com/hidaytrahman/15"
+                target="_blank"
+                rel="noreferrer"
+              >
                 Book a quick call <Arrow diagonal />
               </a>
             </div>
@@ -126,7 +293,8 @@ function Portfolio() {
               </span>
             </div>
             <p className="hero-quote">
-              “{portfolio.quote}” <span>· {portfolio.languages.join(' · ')}</span>
+              “{portfolio.quote}”{' '}
+              <span>· {portfolio.languages.join(' · ')}</span>
             </p>
           </div>
           <div
