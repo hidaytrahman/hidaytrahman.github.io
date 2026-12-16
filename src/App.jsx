@@ -1,8 +1,16 @@
 import { useEffect, useState } from 'react';
 import './App.css';
 import { portfolio } from './core/data/portfolio';
+import { getIndianFestival } from './core/festivals';
 
 const categories = ['All work', 'Tools', 'Open source', 'Experiments'];
+const festivalIcons = {
+  diwali: '🪔',
+  holi: '🎨',
+  onam: '🌼',
+  eid: '☾',
+  christmas: '✦',
+};
 
 function Arrow({ diagonal = false }) {
   return (
@@ -17,6 +25,7 @@ function Portfolio() {
     season: 'summer',
     temperature: null,
   });
+  const [festival, setFestival] = useState(() => getIndianFestival());
   const [category, setCategory] = useState('All work');
   const [expandedProject, setExpandedProject] = useState(null);
   const [activeRole, setActiveRole] = useState(0);
@@ -68,6 +77,17 @@ function Portfolio() {
     document.documentElement.style.colorScheme = 'light';
   }, [weather.season]);
 
+  useEffect(() => {
+    const refreshFestival = () => setFestival(getIndianFestival());
+    const timer = window.setInterval(refreshFestival, 60 * 60 * 1000);
+    return () => window.clearInterval(timer);
+  }, []);
+
+  useEffect(() => {
+    if (festival) document.documentElement.dataset.festival = festival.id;
+    else delete document.documentElement.dataset.festival;
+  }, [festival]);
+
   const projects = portfolio.projects.filter(
     (project) => category === 'All work' || project.category === category,
   );
@@ -87,6 +107,12 @@ function Portfolio() {
 
   return (
     <div className="site-shell">
+      {festival && (
+        <div
+          className={`festival-atmosphere festival-${festival.id}`}
+          aria-hidden="true"
+        />
+      )}
       {weather.temperature !== null && weather.temperature < 15 && (
         <div className="snowfall" aria-hidden="true" />
       )}
@@ -135,6 +161,12 @@ function Portfolio() {
               </small>
             </span>
           </div>
+          {festival && (
+            <span className="festival-chip" aria-label={`${festival.name} theme`}>
+              <span aria-hidden="true">{festivalIcons[festival.id]}</span>
+              {festival.name}
+            </span>
+          )}
         </div>
       </header>
 
