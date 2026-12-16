@@ -26,6 +26,8 @@ function Portfolio() {
     temperature: null,
   });
   const [festival, setFestival] = useState(() => getIndianFestival());
+  const [festivalMoment, setFestivalMoment] = useState(0);
+  const [onamPetals, setOnamPetals] = useState(0);
   const [category, setCategory] = useState('All work');
   const [expandedProject, setExpandedProject] = useState(null);
   const [activeRole, setActiveRole] = useState(0);
@@ -104,6 +106,19 @@ function Portfolio() {
     setActiveRole(nextIndex);
     document.getElementById(`role-tab-${nextIndex}`)?.focus();
   };
+  const celebrateFestival = () => {
+    setFestivalMoment((moment) => moment + 1);
+    if (festival?.id === 'onam') {
+      setOnamPetals((petals) => Math.min(petals + 1, 8));
+    }
+  };
+
+  const festivalAction = {
+    diwali: 'Light a diya',
+    holi: 'Throw a handful of Holi color',
+    eid: 'Reveal the Eid lanterns',
+    onam: `Add a flower to the Onam pookalam, ${onamPetals} of 8 petals`,
+  };
 
   return (
     <div className="site-shell">
@@ -112,6 +127,23 @@ function Portfolio() {
           className={`festival-atmosphere festival-${festival.id}`}
           aria-hidden="true"
         />
+      )}
+      {festivalMoment > 0 && festival && festival.id !== 'onam' && (
+        <div
+          key={`${festival.id}-${festivalMoment}`}
+          className={`festival-interaction moment-${festival.id}`}
+          aria-hidden="true"
+        />
+      )}
+      {festival?.id === 'onam' && onamPetals > 0 && (
+        <div
+          className="pookalam-progress"
+          style={{ '--petal-progress': `${onamPetals * 12.5}%` }}
+          aria-live="polite"
+        >
+          <span className="pookalam-flower" aria-hidden="true">✿</span>
+          <span>Petals {onamPetals}/8</span>
+        </div>
       )}
       {weather.temperature !== null && weather.temperature < 15 && (
         <div className="snowfall" aria-hidden="true" />
@@ -162,10 +194,25 @@ function Portfolio() {
             </span>
           </div>
           {festival && (
-            <span className="festival-chip" aria-label={`${festival.name} theme`}>
-              <span aria-hidden="true">{festivalIcons[festival.id]}</span>
-              {festival.name}
-            </span>
+            festivalAction[festival.id] ? (
+              <button
+                className="festival-chip festival-action"
+                type="button"
+                onClick={celebrateFestival}
+                aria-label={festivalAction[festival.id]}
+                title={festivalAction[festival.id]}
+              >
+                <span aria-hidden="true">{festivalIcons[festival.id]}</span>
+                {festival.id === 'onam' && onamPetals > 0
+                  ? `Onam ${onamPetals}/8`
+                  : festival.name}
+              </button>
+            ) : (
+              <span className="festival-chip" aria-label={`${festival.name} theme`}>
+                <span aria-hidden="true">{festivalIcons[festival.id]}</span>
+                {festival.name}
+              </span>
+            )
           )}
         </div>
       </header>
