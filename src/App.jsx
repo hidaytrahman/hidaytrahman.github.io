@@ -13,7 +13,10 @@ function Arrow({ diagonal = false }) {
 }
 
 function Portfolio() {
-  const [weather, setWeather] = useState({ season: 'summer', temperature: null });
+  const [weather, setWeather] = useState({
+    season: 'summer',
+    temperature: null,
+  });
   const [category, setCategory] = useState('All work');
   const [expandedProject, setExpandedProject] = useState(null);
   const [activeRole, setActiveRole] = useState(0);
@@ -25,10 +28,11 @@ function Portfolio() {
     const loadWeather = async () => {
       try {
         const locationResponse = await fetch(
-          'https://geocoding-api.open-meteo.com/v1/search?name=Delhi&count=1&language=en&format=json',
+          'https://geocoding-api.open-meteo.com/v1/search?name=Nagercoil&count=1&language=en&format=json',
           { signal: controller.signal },
         );
-        if (!locationResponse.ok) throw new Error('Could not find the portfolio location');
+        if (!locationResponse.ok)
+          throw new Error('Could not find the portfolio location');
         const locationData = await locationResponse.json();
         const location = locationData.results?.[0];
         if (!location) throw new Error('No weather location found');
@@ -36,11 +40,15 @@ function Portfolio() {
           `https://api.open-meteo.com/v1/forecast?latitude=${location.latitude}&longitude=${location.longitude}&current=temperature_2m&temperature_unit=celsius`,
           { signal: controller.signal },
         );
-        if (!weatherResponse.ok) throw new Error('Could not load current weather');
+        if (!weatherResponse.ok)
+          throw new Error('Could not load current weather');
         const weatherData = await weatherResponse.json();
         const temperature = weatherData.current?.temperature_2m;
         if (active && Number.isFinite(temperature)) {
-          setWeather({ temperature, season: temperature < 20 ? 'winter' : 'summer' });
+          setWeather({
+            temperature,
+            season: temperature < 20 ? 'winter' : 'summer',
+          });
         }
       } catch {
         // Keep the warm default palette when weather data is unavailable.
@@ -79,6 +87,9 @@ function Portfolio() {
 
   return (
     <div className="site-shell">
+      {weather.temperature !== null && weather.temperature < 15 && (
+        <div className="snowfall" aria-hidden="true" />
+      )}
       <a className="skip-link" href="#main">
         Skip to content
       </a>
@@ -99,10 +110,20 @@ function Portfolio() {
             <span /> Open to conversations
           </a>
           <div className={`weather-theme ${weather.season}`} aria-live="polite">
-            <span className="weather-icon" aria-hidden="true">{weather.season === 'winter' ? '❄' : '☀'}</span>
+            <span className="weather-icon" aria-hidden="true">
+              {weather.season === 'winter' ? '❄' : '☀'}
+            </span>
             <span className="weather-copy">
-              <strong>{weather.season === 'winter' ? 'Winter palette' : 'Summer palette'}</strong>
-              <small>{weather.temperature === null ? 'Checking Delhi weather' : `${Math.round(weather.temperature)}°C in Delhi`}</small>
+              <strong>
+                {weather.season === 'winter'
+                  ? 'Winter palette'
+                  : 'Summer palette'}
+              </strong>
+              <small>
+                {weather.temperature === null
+                  ? 'Checking Delhi weather'
+                  : `${Math.round(weather.temperature)}°C in Delhi`}
+              </small>
             </span>
           </div>
         </div>
@@ -134,7 +155,12 @@ function Portfolio() {
               <a className="text-link" href={`mailto:${portfolio.email}`}>
                 Get in touch <Arrow diagonal />
               </a>
-              <a className="text-link" href="https://calendly.com/hidaytrahman/15" target="_blank" rel="noreferrer">
+              <a
+                className="text-link"
+                href="https://calendly.com/hidaytrahman/15"
+                target="_blank"
+                rel="noreferrer"
+              >
                 Book a quick call <Arrow diagonal />
               </a>
             </div>
@@ -152,7 +178,8 @@ function Portfolio() {
               </span>
             </div>
             <p className="hero-quote">
-              “{portfolio.quote}” <span>· {portfolio.languages.join(' · ')}</span>
+              “{portfolio.quote}”{' '}
+              <span>· {portfolio.languages.join(' · ')}</span>
             </p>
           </div>
           <div
