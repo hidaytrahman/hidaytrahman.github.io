@@ -13,24 +13,52 @@ function Arrow({ diagonal = false }) {
 }
 
 function Portfolio() {
-  const [theme, setTheme] = useState(() => {
-    if (typeof window === 'undefined') return 'light';
-    return (
-      localStorage.getItem('portfolio-theme') ||
-      (window.matchMedia('(prefers-color-scheme: dark)').matches
-        ? 'dark'
-        : 'light')
-    );
-  });
+  const [weather, setWeather] = useState({ season: 'summer', temperature: null });
   const [category, setCategory] = useState('All work');
   const [expandedProject, setExpandedProject] = useState(null);
   const [activeRole, setActiveRole] = useState(0);
   const [openPrinciple, setOpenPrinciple] = useState(0);
 
   useEffect(() => {
-    document.documentElement.dataset.theme = theme;
-    localStorage.setItem('portfolio-theme', theme);
-  }, [theme]);
+    let active = true;
+    const controller = new AbortController();
+    const loadWeather = async () => {
+      try {
+        const locationResponse = await fetch(
+          'https://geocoding-api.open-meteo.com/v1/search?name=Delhi&count=1&language=en&format=json',
+          { signal: controller.signal },
+        );
+        if (!locationResponse.ok) throw new Error('Could not find the portfolio location');
+        const locationData = await locationResponse.json();
+        const location = locationData.results?.[0];
+        if (!location) throw new Error('No weather location found');
+        const weatherResponse = await fetch(
+          `https://api.open-meteo.com/v1/forecast?latitude=${location.latitude}&longitude=${location.longitude}&current=temperature_2m&temperature_unit=celsius`,
+          { signal: controller.signal },
+        );
+        if (!weatherResponse.ok) throw new Error('Could not load current weather');
+        const weatherData = await weatherResponse.json();
+        const temperature = weatherData.current?.temperature_2m;
+        if (active && Number.isFinite(temperature)) {
+          setWeather({ temperature, season: temperature < 20 ? 'winter' : 'summer' });
+        }
+      } catch {
+        // Keep the warm default palette when weather data is unavailable.
+      }
+    };
+    loadWeather();
+    const refresh = window.setInterval(loadWeather, 30 * 60 * 1000);
+    return () => {
+      active = false;
+      controller.abort();
+      window.clearInterval(refresh);
+    };
+  }, []);
+
+  useEffect(() => {
+    document.documentElement.dataset.season = weather.season;
+    document.documentElement.style.colorScheme = 'light';
+  }, [weather.season]);
 
   const projects = portfolio.projects.filter(
     (project) => category === 'All work' || project.category === category,
@@ -70,15 +98,13 @@ function Portfolio() {
           <a className="availability" href={`mailto:${portfolio.email}`}>
             <span /> Open to conversations
           </a>
-          <button
-            className="theme-toggle"
-            type="button"
-            onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')}
-            aria-label={`Switch to ${theme === 'dark' ? 'light' : 'dark'} theme`}
-            title="Switch theme"
-          >
-            {theme === 'dark' ? '☼' : '◐'}
-          </button>
+          <div className={`weather-theme ${weather.season}`} aria-live="polite">
+            <span className="weather-icon" aria-hidden="true">{weather.season === 'winter' ? '❄' : '☀'}</span>
+            <span className="weather-copy">
+              <strong>{weather.season === 'winter' ? 'Winter palette' : 'Summer palette'}</strong>
+              <small>{weather.temperature === null ? 'Checking Delhi weather' : `${Math.round(weather.temperature)}°C in Delhi`}</small>
+            </span>
+          </div>
         </div>
       </header>
 
